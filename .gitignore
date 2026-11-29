@@ -1,0 +1,31 @@
+node_modules/
+.next/
+out/
+.vercel/
+.env*
+!.env.example
+*.tsbuildinfo
+next-env.d.ts
+playwright-report/
+test-results/
+.playwright-fixtures/
+supabase/.temp/
+supabase/.branches/
+
+# Standalone credentials and private keys
+credentials.json
+service-account*.json
+*.pem
+*.key
+*.p12
+*.pfx
+.pgpass
+.netrc
+/.npmrc
+
+# Local database copies and logs
+dump.sql
+*.dump
+*.sqlite
+*.sqlite3
+*.log
