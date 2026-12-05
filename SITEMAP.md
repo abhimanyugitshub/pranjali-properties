@@ -17,3 +17,10 @@
 | `/robots.txt`, `/sitemap.xml` | Crawler rules and canonical published pages | 6 |
 
 Catalogue searches use `q`, `type`, `transaction`, `kind`, `bhk`, `possession`, `minBudget`, `maxBudget`, `minArea`, `maxArea`, `sort` and `page` so criteria survive refresh and can be shared. Empty public catalogues and categories use `noindex` in Phase 2. Revisit catalogue indexing when inventory is connected.
+
+## Editorial
+
+- `/news` and `/blogs` expose separate editorial indexes with search and topic filters.
+- `/news/[slug]` and `/blogs/[slug]` expose published articles.
+- `/sitemap.xml` includes public editorial routes and published article URLs.
+- `/admin/editorial/news` and `/admin/editorial/blogs` are owner-only management areas with private edit and preview pages.

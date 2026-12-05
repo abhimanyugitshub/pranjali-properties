@@ -10,6 +10,8 @@ import { business } from '@/lib/site';
 const navigation = [
   { href: '/', label: 'Home' },
   { href: '/properties', label: 'Properties' },
+  { href: '/news', label: 'News' },
+  { href: '/blogs', label: 'Blogs' },
   { href: '/#services', label: 'Services' },
   { href: '/#about', label: 'About' },
   { href: '/#contact', label: 'Contact' },
@@ -45,7 +47,7 @@ export function SiteHeader() {
         </button>
         <nav id="main-navigation" className="main-nav" aria-label="Main navigation" data-open={open}>
           {navigation.map(({ href, label }) => (
-            <Link key={href} href={href} aria-current={pathname === href ? 'page' : undefined} data-active={href === '/properties' && pathname.startsWith('/properties/')} onClick={() => setOpen(false)}>
+            <Link key={href} href={href} aria-current={pathname === href ? 'page' : undefined} data-active={!href.includes('#') && href !== '/' && pathname.startsWith(href + '/')} onClick={() => setOpen(false)}>
               {label}
             </Link>
           ))}

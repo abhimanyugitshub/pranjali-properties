@@ -101,6 +101,14 @@ const rpcArguments = {
   admin_property_transition: ['p_id','p_revision','p_action','p_confirm_location'],
   admin_register_media: 'p_id p_revision p_actor p_media_id p_kind p_path p_label p_mime p_bytes'.split(' '),
   catalogue_detail: ['p_slug'], catalogue_related: ['p_slug'], catalogue_media: ['p_id'], has_owner_membership: [], is_owner: [],
+  editorial_create: ['p_section','p_title'],
+  editorial_save: ['p_id','p_section','p_revision','p_data'],
+  editorial_transition: ['p_id','p_section','p_revision','p_action'],
+  editorial_register_image: 'p_id p_section p_revision p_actor p_image p_path p_mime p_bytes'.split(' '),
+  editorial_list: ['p_section','p_q','p_tag','p_page'],
+  editorial_detail: ['p_section','p_slug'],
+  editorial_owner: ['p_section','p_id','p_page'],
+  editorial_public_image: ['p_id'], editorial_owner_image: ['p_id'], editorial_sitemap: [],
 };
 
 async function rest(request, res, url, path, query) {
@@ -142,19 +150,22 @@ async function rest(request, res, url, path, query) {
 }
 
 async function storage(request, res, path, query) {
-  const location = decodeURIComponent(path.replace(/^\/object\/(?:authenticated\/)?property-media\/?/, ''));
+  const match = /^\/object\/(?:authenticated\/)?(property-media|editorial-media)(?:\/|$)/.exec(path);
+  if (!match) return json(res, 404, { message: 'Unknown fixture bucket' });
+  const bucket = match[1];
+  const location = decodeURIComponent(path.slice(match[0].length));
   if (request.method === 'POST') {
-    await query("insert into storage.objects (bucket_id,name) values ('property-media',$1)", [location]);
+    await query('insert into storage.objects (bucket_id,name) values ($1,$2)', [bucket, location]);
     objects.set(location, { bytes: await body(request), type: request.headers['content-type'] });
-    return json(res, 200, { Key: `property-media/${location}` });
+    return json(res, 200, { Key: `${bucket}/${location}` });
   }
   if (request.method === 'DELETE') {
     const { prefixes } = await parse(request);
-    const { rows } = await query("delete from storage.objects where bucket_id = 'property-media' and name = any($1) returning name", [prefixes]);
+    const { rows } = await query('delete from storage.objects where bucket_id=$2 and name=any($1) returning name', [prefixes, bucket]);
     for (const { name } of rows) objects.delete(name);
     return json(res, 200, rows);
   }
-  const { rows } = await query("select name from storage.objects where bucket_id = 'property-media' and name = $1", [location]);
+  const { rows } = await query('select name from storage.objects where bucket_id=$2 and name=$1', [location, bucket]);
   const object = rows.length && objects.get(location);
   if (!object) return json(res, 404, { message: 'Asset not found' });
   res.writeHead(200, { 'Content-Type': object.type });

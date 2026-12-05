@@ -232,3 +232,117 @@ test('owners can review and publish a working copy while the previous version re
     expect(fits).toBe(true);
   } finally { await visitor.close(); }
 });
+
+test('owners manage News and Blogs independently and readers see only published revisions', async ({ page, context, browser, baseURL }) => {
+  test.setTimeout(160_000);
+  const visitor = await browser.newContext({ baseURL, viewport: { width: 390, height: 844 } });
+  try {
+    const publicPage = await visitor.newPage();
+    await publicPage.goto('/news');
+    await expect(publicPage.getByRole('heading', { name: 'No news articles yet' })).toBeVisible();
+    await publicPage.getByRole('button', { name: 'Open menu' }).click();
+    await publicPage.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Blogs' }).click();
+    await expect(publicPage.getByRole('heading', { name: 'No blog posts yet' })).toBeVisible();
+    expect((await visitor.request.get('/admin/editorial/news', { maxRedirects: 0 })).headers().location).toBe('/admin/login');
+    await page.goto('/admin/login');
+    await enterCredentials(page, 'owner@example.test');
+    await expect(page).toHaveURL('/admin/mfa');
+    expect((await context.request.post('/admin/editorial/upload', { headers: { origin: baseURL! } })).status()).toBe(403);
+    if (await page.getByRole('button', { name: 'Set up authenticator' }).isVisible()) {
+      await page.getByRole('button', { name: 'Set up authenticator' }).click();
+    }
+    await page.getByLabel('Six-digit code').fill(totp('JBSWY3DPEHPK3PXP'));
+    await page.getByRole('button', { name: 'Verify code' }).click();
+    await expect(page).toHaveURL('/admin');
+
+    for (const section of ['news', 'blogs']) {
+      const news = section === 'news';
+      const title = news ? 'Fixture Pune infrastructure news' : 'Fixture Pune market blog';
+      await page.getByRole('link', { name: news ? 'Manage News' : 'Manage Blogs' }).click();
+      await page.getByLabel('Draft title').fill(title);
+      await page.getByRole('button', { name: 'Create draft' }).click();
+      await expect(page.getByRole('status').filter({hasText:'Draft created'})).toBeVisible();
+      const editPath = new URL(page.url()).pathname;
+      const imageFile = 'public/images/pranjali-logo.webp';
+      await page.getByLabel('Choose an image file').setInputFiles(imageFile);
+      await page.getByRole('button', { name: 'Upload image' }).click();
+      await expect(page.getByText('1 image available')).toBeVisible();
+      const cover = page.getByLabel('Cover image', { exact: true });
+      await cover.selectOption({ label: 'Image 1' });
+      const imageId = await cover.inputValue();
+      const imagePath = '/media/editorial/' + imageId;
+      expect((await visitor.request.get(imagePath)).status()).toBe(404);
+      expect((await visitor.request.get('/admin/editorial/images/' + imageId)).status()).toBe(404);
+      expect((await context.request.get('/admin/editorial/images/' + imageId)).status()).toBe(200);
+      await page.getByLabel('Cover image description').fill('Fixture editorial image');
+      await page.getByLabel(news ? 'Short summary' : 'Short introduction').fill('Fixture Pune editorial summary.');
+      if (news) {
+        await page.getByLabel('Author or source').fill('Fixture newsroom');
+        await page.getByLabel('Original source link').fill('https://example.test/fixture');
+      } else {
+        await page.getByLabel('Add a new author').fill('Fixture owner author');
+      }
+      await page.getByLabel('Tags, separated by commas').fill('Infrastructure, Pune');
+      await page.getByLabel('Related property path').fill('/properties/fixture-published');
+      const editor = page.getByRole('textbox', { name: 'Article content' });
+      await editor.fill('Fixture heading');
+      await page.getByRole('button', { name: 'Heading', exact: true }).click();
+      await editor.press('End');
+      await editor.press('Enter');
+      await page.keyboard.type('Fixture article text');
+      await editor.press('Home');
+      await editor.press('Shift+End');
+      await page.getByRole('button', { name: 'Bold', exact: true }).click();
+      await page.getByText('Add a link or image').click();
+      await page.getByLabel('Inline image description').fill('Fixture inline description');
+      await page.getByLabel('Image caption').fill('Fixture image caption');
+      await page.getByRole('button', { name: 'Insert image' }).click();
+      await page.getByRole('button', { name: 'Save draft' }).click();
+      await expect(page.getByRole('status').filter({hasText:'Draft saved'})).toBeVisible();
+      await page.getByRole('link', { name: 'Preview saved draft' }).click();
+      await expect(page.getByRole('heading', { name: 'Private article preview' })).toBeVisible();
+      const previewPath = new URL(page.url()).pathname;
+      expect((await visitor.request.get(previewPath, { maxRedirects: 0 })).headers().location).toBe('/admin/login');
+      const preview = await context.request.get(previewPath);
+      expect(preview.headers()['x-robots-tag']).toContain('noindex');
+      expect(preview.headers()['cache-control']).toContain('no-store');
+      await expect(page.getByRole('heading', { name: 'Fixture heading' })).toBeVisible();
+      await expect(page.locator('.editorial-prose strong')).toContainText('Fixture article text');
+      await expect(page.getByText('Fixture image caption')).toBeVisible();
+      await expect(page.getByRole('link', { name: 'Fixture published home' })).toBeVisible();
+      await page.getByLabel('I reviewed this saved draft and approve publication.').check();
+      await page.getByRole('button', { name: 'Publish article' }).click();
+      await expect(page.getByRole('status').filter({hasText:'Article published'})).toBeVisible();
+      const live = (await page.getByRole('link', { name: 'View published article' }).getAttribute('href'))!;
+      await publicPage.goto('/' + section + '?q=Pune&tag=Infrastructure');
+      await expect(publicPage.getByRole('link', { name: 'Read ' + title })).toBeVisible();
+      await publicPage.getByRole('link', { name: 'Read ' + title }).click();
+      await expect(publicPage.getByRole('heading', { name: title, exact: true })).toBeVisible();
+      if (news) await expect(publicPage.getByRole('link', { name: 'Read the original source' })).toHaveAttribute('href', 'https://example.test/fixture');
+      else await expect(publicPage.getByText('1 min read')).toBeVisible();
+      expect(await publicPage.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+      await publicPage.setViewportSize({ width: 1280, height: 900 });
+      await expect(publicPage.getByRole('heading', { name: title, exact: true })).toBeVisible();
+      expect(await publicPage.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+      await publicPage.setViewportSize({ width: 390, height: 844 });
+      expect((await visitor.request.get(imagePath)).status()).toBe(200);
+      expect(await (await visitor.request.get('/sitemap.xml')).text()).toContain(live);
+      await page.getByLabel('Title', { exact: true }).fill(title + ' updated');
+      await page.getByRole('button', { name: 'Save draft' }).click();
+      await expect(page.getByRole('status').filter({hasText:'Draft saved'})).toBeVisible();
+      await publicPage.reload();
+      await expect(publicPage.getByRole('heading', { name: title, exact: true })).toBeVisible();
+      await page.getByLabel('I want to hide this article from the public site.').check();
+      await page.getByRole('button', { name: 'Unpublish article' }).click();
+      await expect(page.getByRole('status').filter({hasText:'Article unpublished'})).toBeVisible();
+      expect((await visitor.request.get(live)).status()).toBe(404);
+      expect((await visitor.request.get(imagePath)).status()).toBe(404);
+      expect(await (await visitor.request.get('/sitemap.xml')).text()).not.toContain(live);
+      await page.getByLabel('I want to archive this article and close it to editing.').check();
+      await page.getByRole('button', { name: 'Archive article' }).click();
+      await expect(page.getByRole('status').filter({hasText:'Article archived'})).toBeVisible();
+      await expect(page).toHaveURL(new RegExp(editPath));
+      await page.goto('/admin');
+    }
+  } finally { await visitor.close(); }
+});

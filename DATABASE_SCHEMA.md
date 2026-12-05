@@ -1,6 +1,6 @@
 # Supabase database schema
 
-The three versioned migrations under `supabase/migrations/` install the relational schema and RLS, a private media bucket, and the public catalogue functions. They contain no property seed data.
+The initial three versioned migrations under `supabase/migrations/` install the relational schema and RLS, a private media bucket, and the public catalogue functions. Later migrations add the property dashboard and editorial workflows. The migrations contain no property or article seed data.
 
 | Table | Purpose and relationships |
 | --- | --- |
@@ -21,7 +21,7 @@ Search and related RPCs return slug, title, type, kind, category, transaction, c
 
 The search response includes the scoped count, filtered count and page in one snapshot. The SQL sorts with stable date and slug tie breakers, intersects asking-price ranges, and applies BHK and carpet-area criteria to the same configuration row. `supabase/config.toml` disables seeding and exposes only the `public` schema through PostgREST.
 
-Deleting a property also removes its configuration and media metadata. Storage objects are managed through the Storage API and require separate cleanup. Phase 4 will add the owner-facing publishing workflow and media management. Phase 5 will add customer-facing enquiry submission and notifications.
+Deleting a property also removes its configuration and media metadata. Storage objects are managed through the Storage API and require separate cleanup. The owner dashboard archives properties and manages publication and media. Customer-facing enquiry submission and notifications are planned separately.
 
 ## Phase 4 dashboard
 
@@ -30,3 +30,16 @@ Deleting a property also removes its configuration and media metadata. Storage o
 `public.property_audit` stores the property ID, Auth actor ID, action, revision and timestamp. It contains no property field values. Both new tables have owner-only read RLS and accept mutations through guarded routines.
 
 `property_media` records server validation, retirement and purge timestamps. Removing an approved file from a working copy keeps it available until publication. Retirement stops application delivery. The server attempts Storage removal and can retry on a later save or publication. Existing approved files, if present, stay live and require a validated upload to be approved on a new revision.
+
+## News and Blogs
+
+Migration `20261205000100_editorial.sql` adds the following tables. Every table has owner-only read RLS. Browser roles have no direct write grants.
+
+| Table | Purpose |
+| --- | --- |
+| `public.editorial_articles` | Section-scoped slug, private draft JSON, last approved live snapshot, revision, status and publication timestamps. Explicit publication copies the saved draft into the live snapshot. |
+| `public.editorial_authors` | Reusable public display names for blog contributors. Contains no account identifiers or email addresses. |
+| `public.editorial_images` | Article-linked WebP or allowed image metadata and canonical object paths in the private `editorial-media` bucket. Upload registration verifies the current article revision. |
+| `public.editorial_audit` | Actor UUID, article ID, revision, timestamp and lifecycle action. |
+
+Public listing, detail, sitemap and image functions read security-barrier views gated by approval and publication. Owner functions use the inherited MFA checks. Only an image referenced by the approved snapshot of a published article is eligible for public delivery. The migration contains no article seed data.

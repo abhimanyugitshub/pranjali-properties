@@ -48,3 +48,9 @@ This suite temporarily creates synthetic Auth users, a property and a Storage ob
 7. Each owner opens `/admin/login`, signs in with their own credentials and chooses **Set up authenticator**. In their authenticator app they enter the setup key as a time-based account and enter its six-digit code on the website. Verify both owners can reach **Property listings**, can sign out, and must provide a TOTP code on their next sign-in. In a signed-out browser verify `/admin` redirects to sign-in and the catalogue is empty.
 
 Keep Supabase and hosting access with the business. Before public launch, verify backups, restoration and monitoring. Obtain approval before public deployment or paid services.
+
+## Editorial rollout
+
+The editorial feature requires `20261205000100_editorial.sql` after the prior migrations. Review the local test results and migration SHA-256, then separately authorise any hosted migration or deployment. The migration creates a private `editorial-media` bucket and seeds no content. Use the existing server-only `SUPABASE_SECRET_KEY` for image upload and serving. Set `APP_ORIGIN` to the exact HTTPS site origin for canonical URLs, Open Graph and the sitemap. Keep preview environments on a separate Supabase project.
+
+Owners can open **Manage News** or **Manage Blogs** from `/admin`. Create a draft, upload any images, choose a cover or insert an image with a caption, and save the draft. Open **Preview saved draft**, then confirm publication. Blog author names entered on a save become available in later drafts. Published articles use their original publication date. Republishing updates the sitemap modification date. Unpublish to temporarily hide an article, or archive to close it to editing.

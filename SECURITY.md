@@ -37,3 +37,11 @@ Public responses use `Cache-Control: private, no-store` and `X-Content-Type-Opti
 Unpublishing takes effect for visibility checks that start after the database transaction commits. New requests to an old URL return `404` while the listing is unpublished or the file is unapproved. A request whose lookup already authorized it may finish during or after unpublishing because approval and Storage download are separate operations. There is no signed URL or application cache to expire. A visitor can still keep bytes they already downloaded.
 
 The application has no request rate limit for public file delivery. Each permitted request can reach both the database and Storage, so abuse can consume application capacity and bandwidth. Configure and verify a shared ingress rate limit for `/media/*` before exposing it to public traffic. Check normal gallery loads and downloads when selecting the limit.
+
+## Editorial controls
+
+The News and Blogs dashboard uses the existing owner guard and inherits the private, no-store and noindex headers. Database write functions verify active membership and `aal2`. The upload route also checks the origin and verified owner identity before it uses the server-only Storage client. The receipt rechecks active membership, the article revision, storage object and canonical path. Direct browser Storage uploads, reads and signed URLs have no policy in the new editorial bucket.
+
+Article bodies are bounded JSON trees. PostgreSQL validates allowed node types, attributes, links and image ownership. Next.js renders the validated values as React text and elements. News source links use HTTPS. The structured-data script escapes opening angle brackets. Image uploads accept JPEG, PNG and WebP up to 4 MiB, require a matching signature, decode under a pixel limit, and convert to WebP without retaining source metadata. Private previews use the protected image route. Public editorial files use the documented public media exception and the same `/media/` prefix for hosting-layer rate limiting.
+
+Visibility is checked on every public image request. A request authorised just before unpublish can finish, and visitors may retain bytes already saved. Retired or unused uploads remain privately stored for possible reuse or operator reconciliation. No automated deletion is scheduled.

@@ -31,3 +31,8 @@ The Phase 3 verification passed against a disposable native Supabase stack in WS
 - The browser fixtures exercise the public routes across desktop, tablet and mobile, plus a mobile owner create-to-archive flow, TOTP, preview headers, public/private document approval and prior live-version preservation during editing.
 - Run `npm run test:supabase` against a disposable full stack to check real Auth, PostgREST and Storage. Release checks also include lint, TypeScript, production build, database tests and Playwright.
 - Review the hosted dry-run and migration SHA-256 before application. The dry-run verifies pending migration history. Local SQL and API tests verify behavior. Verify the two real owners separately after account provisioning is authorised.
+
+## Editorial testing
+
+- `npm run test:db` covers both section lifecycles, owner and MFA gating, index and detail visibility, concurrent drafts, audit, editorial Storage permissions, path and article ownership, and structured content validation.
+- The Playwright backend fixture exercises real application routes against an isolated PostgreSQL engine and simulated Auth and Storage. It covers both owner editor flows, upload, formatting, private preview, search and filtering, sitemap, the live snapshot, unpublish and archive, with desktop owner and mobile public views. The app is never pointed at production for these tests.

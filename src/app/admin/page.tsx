@@ -36,6 +36,10 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         <form action={signOutOwner}><button className="button button-outline" type="submit">Sign out</button></form>
       </div>
     </header>
+    <nav aria-label="Editorial management" className="admin-actions">
+      <Link className="button button-outline" href="/admin/editorial/news">Manage News</Link>
+      <Link className="button button-outline" href="/admin/editorial/blogs">Manage Blogs</Link>
+    </nav>
     <nav aria-label="Filter listings by status" className="admin-filters">
       <Link href="/admin" aria-current={!selection ? 'page' : undefined}>All listings</Link>
       {statuses.map((item) => <Link href={'/admin?status=' + item.key} key={item.key} aria-current={selection?.key === item.key ? 'page' : undefined}>{item.label}</Link>)}
